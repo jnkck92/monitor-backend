@@ -5,6 +5,8 @@ import de.jkueck.monitor.backend.dto.response.Coordinates;
 import de.jkueck.monitor.backend.dto.response.MonitorWebResponse;
 import de.jkueck.monitor.backend.dto.response.UnitWebResponse;
 import de.jkueck.monitor.backend.dto.response.divera.AlarmResponse;
+import de.jkueck.monitor.backend.dto.response.divera.AlarmPersonResponse;
+import de.jkueck.monitor.backend.dto.response.divera.AlarmStatusResponse;
 import de.jkueck.monitor.backend.dto.response.divera.DiveraResponse;
 import de.jkueck.monitor.backend.dto.response.divera.VehicleStatus;
 import org.junit.jupiter.api.Test;
@@ -28,7 +30,8 @@ class MonitorStateBuilderTest {
     private final UnitStatusEnricher statusEnricher = new UnitStatusEnricher();
     private final ActiveAlarmResolver activeAlarmResolver = new ActiveAlarmResolver();
     private final GeocodingService geocodingService = mock(GeocodingService.class);
-    private final MonitorStateBuilder stateBuilder = new MonitorStateBuilder(ruleResolver, vehicleOrderBuilder, statusEnricher, activeAlarmResolver, geocodingService, Clock.fixed(Instant.parse("2026-09-01T12:00:00Z"), ZoneId.of("UTC")));
+    private final DiveraMasterDataService masterDataService = mock(DiveraMasterDataService.class);
+    private final MonitorStateBuilder stateBuilder = new MonitorStateBuilder(ruleResolver, vehicleOrderBuilder, statusEnricher, activeAlarmResolver, geocodingService, Clock.fixed(Instant.parse("2026-09-01T12:00:00Z"), ZoneId.of("UTC")), masterDataService);
 
     private Configuration defaultConfig() {
         Unit vehicle = new Unit("v1", "LF20", "LF20", "vehicle", "FL-FW 11", 100L);
@@ -46,7 +49,7 @@ class MonitorStateBuilderTest {
     }
 
     private DiveraResponse activeAlarmResponse(String title) {
-        AlarmResponse alarm = new AlarmResponse(1L, title, null, "Musterstr. 1", null, false, false);
+        AlarmResponse alarm = new AlarmResponse(1L, title, null, "Musterstr. 1", null, false, false, Map.of());
         return new DiveraResponse(true, new DiveraResponse.Data(Map.of("1", alarm)));
     }
 
@@ -54,7 +57,7 @@ class MonitorStateBuilderTest {
     void buildReturnsStandbyWhenNoAlarm() {
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(noAlarmResponse(), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", noAlarmResponse(), live, defaultConfig());
 
         assertThat(result.mode()).isEqualTo("STANDBY");
         assertThat(result.alarm()).isNull();
@@ -67,7 +70,7 @@ class MonitorStateBuilderTest {
     void buildReturnsAlarmWhenActiveAlarm() {
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
 
         assertThat(result.mode()).isEqualTo("ALARM");
         assertThat(result.alarm()).isNotNull();
@@ -79,10 +82,24 @@ class MonitorStateBuilderTest {
     }
 
     @Test
+    void includesResolvedResponsesForTheCurrentTenant() {
+        AlarmResponse alarm = new AlarmResponse(1L, "B2 Zimmerbrand", null, null, null, false, false,
+                Map.of("13475", Map.of("51965", new AlarmResponse.Answer(1766250000L, ""))));
+        List<AlarmStatusResponse> responses = List.of(new AlarmStatusResponse(
+                "13475", "5 Minuten", List.of(new AlarmPersonResponse("51965", "Max Mustermann", 1766250000L))));
+        when(masterDataService.resolveResponses("tenant", alarm)).thenReturn(responses);
+
+        MonitorWebResponse result = stateBuilder.build("tenant",
+                new DiveraResponse(true, new DiveraResponse.Data(Map.of("1", alarm))), List.of(), defaultConfig());
+
+        assertThat(result.alarm().responses()).isEqualTo(responses);
+    }
+
+    @Test
     void buildReturnsAlarmWithDefaultRuleWhenNoKeywordMatch() {
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("XYZ Unbekannt"), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("XYZ Unbekannt"), live, defaultConfig());
 
         assertThat(result.mode()).isEqualTo("ALARM");
         assertThat(result.alarm().label()).isEqualTo("Unbekannter Einsatz");
@@ -94,18 +111,18 @@ class MonitorStateBuilderTest {
         DiveraResponse response = new DiveraResponse(true, null);
         List<VehicleStatus> live = List.of();
 
-        MonitorWebResponse result = stateBuilder.build(response, live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", response, live, defaultConfig());
 
         assertThat(result.mode()).isEqualTo("STANDBY");
     }
 
     @Test
     void buildHandlesClosedAlarm() {
-        AlarmResponse closed = new AlarmResponse(1L, "B2 Brand", null, null, null, true, false);
+        AlarmResponse closed = new AlarmResponse(1L, "B2 Brand", null, null, null, true, false, Map.of());
         DiveraResponse response = new DiveraResponse(true, new DiveraResponse.Data(Map.of("1", closed)));
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(response, live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", response, live, defaultConfig());
 
         assertThat(result.mode()).isEqualTo("STANDBY");
     }
@@ -128,7 +145,7 @@ class MonitorStateBuilderTest {
                 List.of(group));
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("B2 Zimmerbrand"), live, config);
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("B2 Zimmerbrand"), live, config);
 
         assertThat(result.alarm().hint()).isEqualTo("Atemschutz bereitstellen");
     }
@@ -137,7 +154,7 @@ class MonitorStateBuilderTest {
     void buildReturnsNullHintWhenRuleHasNoHint() {
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
 
         assertThat(result.mode()).isEqualTo("ALARM");
         assertThat(result.alarm().hint()).isEqualTo("Atemschutz bereitstellen");
@@ -147,7 +164,7 @@ class MonitorStateBuilderTest {
     void buildReturnsNullHintWhenNoRuleMatches() {
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("XYZ Unbekannt"), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("XYZ Unbekannt"), live, defaultConfig());
 
         assertThat(result.alarm().hint()).isNull();
     }
@@ -156,7 +173,7 @@ class MonitorStateBuilderTest {
     void buildReturnsNullHintInStandby() {
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(noAlarmResponse(), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", noAlarmResponse(), live, defaultConfig());
 
         assertThat(result.alarm()).isNull();
     }
@@ -171,7 +188,7 @@ class MonitorStateBuilderTest {
         List<VehicleStatus> liveStatuses = List.of(new VehicleStatus(100L, 2));
         DiveraResponse noActiveAlarm = new DiveraResponse(true, new DiveraResponse.Data(Map.of()));
 
-        MonitorWebResponse result = stateBuilder.build(noActiveAlarm, liveStatuses, config);
+        MonitorWebResponse result = stateBuilder.build("tenant", noActiveAlarm, liveStatuses, config);
 
         assertThat(result.mode()).isEqualTo("STANDBY");
         assertThat(result.vehicles()).allMatch(v -> !v.alerted());
@@ -185,11 +202,11 @@ class MonitorStateBuilderTest {
         Configuration config = new Configuration("TestFW", null, List.of(), List.of(vehicle),
                 List.of("v1"), null, Map.of("2", new Status("Status 2", "#00ff00")), List.of());
 
-        AlarmResponse alarm = new AlarmResponse(1L, "F 01 - Kleinbrand", null, "Musterstr. 1", epochSeconds, false, false);
+        AlarmResponse alarm = new AlarmResponse(1L, "F 01 - Kleinbrand", null, "Musterstr. 1", epochSeconds, false, false, Map.of());
         DiveraResponse response = new DiveraResponse(true,
                 new DiveraResponse.Data(Map.of("1", alarm)));
 
-        MonitorWebResponse result = stateBuilder.build(response, List.of(), config);
+        MonitorWebResponse result = stateBuilder.build("tenant", response, List.of(), config);
 
         assertThat(result.alarm().timestamp()).isEqualTo(Instant.ofEpochSecond(epochSeconds));
     }
@@ -201,11 +218,11 @@ class MonitorStateBuilderTest {
         Configuration config = new Configuration("TestFW", null, List.of(), List.of(vehicle),
                 List.of("v1"), null, Map.of("2", new Status("Status 2", "#00ff00")), List.of());
 
-        AlarmResponse alarm = new AlarmResponse(1L, "F 01 - Kleinbrand", null, "Musterstr. 1", null, false, false);
+        AlarmResponse alarm = new AlarmResponse(1L, "F 01 - Kleinbrand", null, "Musterstr. 1", null, false, false, Map.of());
         DiveraResponse response = new DiveraResponse(true,
                 new DiveraResponse.Data(Map.of("1", alarm)));
 
-        MonitorWebResponse result = stateBuilder.build(response, List.of(), config);
+        MonitorWebResponse result = stateBuilder.build("tenant", response, List.of(), config);
 
         assertThat(result.alarm().timestamp()).isNull();
     }
@@ -214,7 +231,7 @@ class MonitorStateBuilderTest {
     void allPersonsAreMarkedAlertedInAlarmMode() {
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
 
         assertThat(result.mode()).isEqualTo("ALARM");
         assertThat(result.persons()).isNotEmpty();
@@ -225,7 +242,7 @@ class MonitorStateBuilderTest {
     void personsAreNotAlertedInStandbyMode() {
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(noAlarmResponse(), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", noAlarmResponse(), live, defaultConfig());
 
         assertThat(result.mode()).isEqualTo("STANDBY");
         assertThat(result.persons()).isNotEmpty();
@@ -236,7 +253,7 @@ class MonitorStateBuilderTest {
     void personAttributesArePreservedWhenMarkingAlerted() {
         List<VehicleStatus> live = List.of();
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
 
         UnitWebResponse person = result.persons().get(0);
         assertThat(person.id()).isEqualTo("p1");
@@ -251,7 +268,7 @@ class MonitorStateBuilderTest {
         when(geocodingService.geocode("Musterstr. 1")).thenReturn(Optional.of(new Coordinates(53.17, 8.98)));
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
 
         assertThat(result.alarm().lat()).isEqualTo(53.17);
         assertThat(result.alarm().lon()).isEqualTo(8.98);
@@ -262,7 +279,7 @@ class MonitorStateBuilderTest {
         when(geocodingService.geocode(any())).thenReturn(Optional.empty());
         List<VehicleStatus> live = List.of(new VehicleStatus(100L, 2));
 
-        MonitorWebResponse result = stateBuilder.build(activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
+        MonitorWebResponse result = stateBuilder.build("tenant", activeAlarmResponse("B2 Zimmerbrand"), live, defaultConfig());
 
         assertThat(result.alarm().lat()).isNull();
         assertThat(result.alarm().lon()).isNull();

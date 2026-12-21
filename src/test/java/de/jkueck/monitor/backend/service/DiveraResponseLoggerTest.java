@@ -33,7 +33,7 @@ class DiveraResponseLoggerTest {
     }
 
     private DiveraResponse alarmResponse(Long id, String title) {
-        AlarmResponse alarm = new AlarmResponse(id, title, null, null, null, false, false);
+        AlarmResponse alarm = new AlarmResponse(id, title, null, null, null, false, false, null);
         return new DiveraResponse(true, new DiveraResponse.Data(Map.of(id.toString(), alarm)));
     }
 

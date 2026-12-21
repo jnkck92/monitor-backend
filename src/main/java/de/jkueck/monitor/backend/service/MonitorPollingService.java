@@ -113,7 +113,7 @@ public class MonitorPollingService {
 
                 responseLogger.logIfChanged(alarmResponse);
 
-                MonitorWebResponse newState = stateBuilder.build(alarmResponse, statusResponse.data(), config);
+                MonitorWebResponse newState = stateBuilder.build(tenant, alarmResponse, statusResponse.data(), config);
                 MonitorWebResponse oldState = stateStore.getOrInitial(tenant);
                 stateStore.put(tenant, newState);
 

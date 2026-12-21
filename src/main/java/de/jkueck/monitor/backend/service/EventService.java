@@ -13,7 +13,7 @@ import java.util.Map;
 @Service
 public class EventService {
 
-    private static final int MAX_EVENTS = 4;
+    private static final int MAX_EVENTS = 6;
 
     public List<EventWebResponse> buildEventList(EventsResponse eventsResponse) {
         if(eventsResponse == null || eventsResponse.data() == null || eventsResponse.data().items() == null) {

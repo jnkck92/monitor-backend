@@ -34,16 +34,18 @@ public class MonitorStateBuilder {
     private final GeocodingService geocodingService;
     private final Clock clock;
 
-    public MonitorWebResponse build(DiveraResponse alarmResponse, List<VehicleStatus> liveStatuses, Configuration configuration) {
+    private final DiveraMasterDataService masterDataService;
+
+    public MonitorWebResponse build(String tenant, DiveraResponse alarmResponse, List<VehicleStatus> liveStatuses, Configuration configuration) {
         List<UnitWebResponse> persons = enrichUnits(configuration.persons(), liveStatuses, configuration);
         List<UnitWebResponse> vehicles = enrichUnits(configuration.vehicles(), liveStatuses, configuration);
 
         return activeAlarmResolver.find(alarmResponse)
-                .map(alarm -> buildAlarmState(alarm, vehicles, configuration, persons))
+                .map(alarm -> buildAlarmState(tenant, alarm, vehicles, configuration, persons))
                 .orElse(standbyState(configuration, persons, vehicles));
     }
 
-    private MonitorWebResponse buildAlarmState(AlarmResponse alarm, List<UnitWebResponse> vehicles,
+    private MonitorWebResponse buildAlarmState(String tenant, AlarmResponse alarm, List<UnitWebResponse> vehicles,
                                                Configuration configuration, List<UnitWebResponse> persons) {
         RuleGroup ruleGroup = keywordMatcher.matchRuleGroup(alarm, configuration).orElse(DEFAULT_RULE_GROUP);
         Rule rule = keywordMatcher.matchRule(alarm, ruleGroup).orElse(DEFAULT_RULE);
@@ -65,7 +67,8 @@ public class MonitorStateBuilder {
                 rule.hint(),
                 alarmTimestamp,
                 coordinates != null ? coordinates.lat() : null,
-                coordinates != null ? coordinates.lon() : null
+                coordinates != null ? coordinates.lon() : null,
+                masterDataService.resolveResponses(tenant, alarm)
         );
 
 

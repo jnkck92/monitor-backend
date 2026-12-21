@@ -1,10 +1,7 @@
 package de.jkueck.monitor.backend.client;
 
 import de.jkueck.monitor.backend.dto.configuration.DiveraConfig;
-import de.jkueck.monitor.backend.dto.response.divera.DiveraResponse;
-import de.jkueck.monitor.backend.dto.response.divera.EventsResponse;
-import de.jkueck.monitor.backend.dto.response.divera.NewsListResponse;
-import de.jkueck.monitor.backend.dto.response.divera.VehicleStatusGroupResponse;
+import de.jkueck.monitor.backend.dto.response.divera.*;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +62,17 @@ public class RealDiveraApiClient implements DiveraClient {
                         .build())
                 .retrieve()
                 .body(NewsListResponse.class));
+    }
+
+    @Override
+    public PullAllResponse pullMasterData(DiveraConfig diveraConfig) {
+        return timed("pull-all", () -> restClients.forBaseUrl(diveraConfig.baseUrl()).get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/v2/pull/all")
+                        .queryParam("accesskey", diveraConfig.accessKey())
+                        .build())
+                .retrieve()
+                .body(PullAllResponse.class));
     }
 
     private <T> T timed(String endpoint, Supplier<T> call) {

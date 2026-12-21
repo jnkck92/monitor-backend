@@ -208,6 +208,15 @@ The `instance-config.yaml` defines all department-specific settings:
 | `GET` | `/api/v1/configuration` | Returns the active instance configuration |
 | `POST` | `/api/v1/configuration/reload` | Hot-reloads the instance configuration from disk |
 
+During an active alarm, `alarm.responses` groups responding people by the Divera statuses
+Anfahrt (`15872`), 5 Minuten (`13475`), and 10 Minuten (`13476`), in that order; other statuses
+are excluded.
+Each entry contains `statusId`, `status`, and a `persons` array with `userId`, `name`,
+and `ts` (the time the person set the status, as Unix epoch seconds; `null` if absent).
+Status and person data are fetched per tenant from Divera at startup and refreshed every
+24 hours. If a refresh fails, the last successful data remain in use; unknown names are
+returned as `null`.
+
 ### Dev-Only Endpoints (Profile: `dev`)
 
 | Method | Endpoint | Description |

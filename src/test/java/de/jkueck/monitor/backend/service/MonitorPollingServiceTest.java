@@ -80,7 +80,7 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(diveraResponse, List.of(), config)).thenReturn(newState);
+        when(stateBuilder.build("musterstadt", diveraResponse, List.of(), config)).thenReturn(newState);
 
         pollingService.poll();
 
@@ -102,8 +102,8 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("tenant-b")).thenReturn(configB);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(diveraResponse, List.of(), configA)).thenReturn(stateA);
-        when(stateBuilder.build(diveraResponse, List.of(), configB)).thenReturn(stateB);
+        when(stateBuilder.build("tenant-a", diveraResponse, List.of(), configA)).thenReturn(stateA);
+        when(stateBuilder.build("tenant-b", diveraResponse, List.of(), configB)).thenReturn(stateB);
 
         pollingService.poll();
 
@@ -122,7 +122,7 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(any(), any(), any())).thenReturn(newState);
+        when(stateBuilder.build(any(), any(), any(), any())).thenReturn(newState);
 
         pollingService.poll();
 
@@ -142,11 +142,11 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(diveraResponse, liveStatuses, config)).thenReturn(newState);
+        when(stateBuilder.build("musterstadt", diveraResponse, liveStatuses, config)).thenReturn(newState);
 
         pollingService.poll();
 
-        verify(stateBuilder).build(diveraResponse, liveStatuses, config);
+        verify(stateBuilder).build("musterstadt", diveraResponse, liveStatuses, config);
     }
 
     @Test
@@ -173,7 +173,7 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(any(), any(), any())).thenReturn(firstState);
+        when(stateBuilder.build(any(), any(), any(), any())).thenReturn(firstState);
 
         pollingService.poll();
 
@@ -255,13 +255,13 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(any(), any(), any())).thenReturn(newState);
+        when(stateBuilder.build(any(), any(), any(), any())).thenReturn(newState);
 
         pollingService.initialPoll();
 
         verify(client).pullAll(diveraConfig);
         verify(client).pullVehicleStatus(diveraConfig);
-        verify(stateBuilder).build(any(), any(), any());
+        verify(stateBuilder).build(any(), any(), any(), any());
     }
 
     @Test
@@ -277,7 +277,7 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(any(), any(), any())).thenReturn(state1, state2);
+        when(stateBuilder.build(any(), any(), any(), any())).thenReturn(state1, state2);
 
         pollingService.poll();
         assertThat(pollingService.getCurrentState("musterstadt").mode()).isEqualTo("STANDBY");
@@ -301,8 +301,8 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("tenant-b")).thenReturn(configB);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(diveraResponse, List.of(), configA)).thenReturn(stateA);
-        when(stateBuilder.build(diveraResponse, List.of(), configB)).thenReturn(stateB);
+        when(stateBuilder.build("tenant-a", diveraResponse, List.of(), configA)).thenReturn(stateA);
+        when(stateBuilder.build("tenant-b", diveraResponse, List.of(), configB)).thenReturn(stateB);
 
         pollingService.poll();
 
@@ -336,7 +336,7 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(diveraResponse, List.of(), config)).thenReturn(cachedState);
+        when(stateBuilder.build("musterstadt", diveraResponse, List.of(), config)).thenReturn(cachedState);
         when(ownVehicleMarker.mark(cachedState, "elw1")).thenReturn(markedState);
 
         pollingService.poll();
@@ -365,7 +365,7 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(diveraResponse, List.of(), config)).thenReturn(cachedState);
+        when(stateBuilder.build("musterstadt", diveraResponse, List.of(), config)).thenReturn(cachedState);
         when(ownVehicleMarker.mark(cachedState, null)).thenReturn(cachedState);
 
         pollingService.poll();
@@ -383,7 +383,7 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("musterstadt")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(any(), any(), any()))
+        when(stateBuilder.build(any(), any(), any(), any()))
                 .thenThrow(new NullPointerException("Unerwarteter Bug"));
 
         pollingService.poll();
@@ -405,8 +405,8 @@ class MonitorPollingServiceTest {
         when(configService.getConfigForTenant("tenant-b")).thenReturn(config);
         when(client.pullAll(diveraConfig)).thenReturn(diveraResponse);
         when(client.pullVehicleStatus(diveraConfig)).thenReturn(vehicleStatusResponse);
-        when(stateBuilder.build(diveraResponse, List.of(), configA)).thenThrow(new NullPointerException("Bug in tenant-a"));
-        when(stateBuilder.build(diveraResponse, List.of(), config)).thenReturn(stateB);
+        when(stateBuilder.build("tenant-a", diveraResponse, List.of(), configA)).thenThrow(new NullPointerException("Bug in tenant-a"));
+        when(stateBuilder.build("tenant-b", diveraResponse, List.of(), config)).thenReturn(stateB);
 
         pollingService.poll();
 

@@ -87,9 +87,9 @@ class EventServiceTest {
 
         List<EventWebResponse> result = service.buildEventList(response);
 
-        assertThat(result).hasSize(4);
+        assertThat(result).hasSize(5);
         assertThat(result).extracting(EventWebResponse::title)
-                .containsExactly("Neuestes", "Mittleres", "Extra1", "Ältestes");
+                .containsExactly("Neuestes", "Mittleres", "Extra1", "Ältestes", "Extra2");
     }
 
     @Test

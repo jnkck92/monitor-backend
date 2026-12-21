@@ -1,6 +1,9 @@
 package de.jkueck.monitor.backend.dto.response;
 
+import de.jkueck.monitor.backend.dto.response.divera.AlarmStatusResponse;
+
 import java.time.Instant;
+import java.util.List;
 
 public record AlarmWebResponse(
 
@@ -22,7 +25,9 @@ public record AlarmWebResponse(
 
         Double lat,
 
-        Double lon
+        Double lon,
+
+        List<AlarmStatusResponse> responses
 
 ) {
 }

@@ -4,6 +4,8 @@ import de.jkueck.monitor.backend.dto.response.AlarmWebResponse;
 import de.jkueck.monitor.backend.dto.response.MonitorWebResponse;
 import de.jkueck.monitor.backend.dto.response.RadioStatusWebResponse;
 import de.jkueck.monitor.backend.dto.response.UnitWebResponse;
+import de.jkueck.monitor.backend.dto.response.divera.AlarmPersonResponse;
+import de.jkueck.monitor.backend.dto.response.divera.AlarmStatusResponse;
 import de.jkueck.monitor.backend.service.GeocodingService;
 import de.jkueck.monitor.backend.service.MonitorPollingService;
 import de.jkueck.monitor.backend.service.MonitorStateBuilder;
@@ -58,7 +60,8 @@ class MonitorControllerTest {
     @Test
     @DisplayName("GET /api/v1/monitor/status gibt ALARM-State mit Alarm-Details zurück")
     void getStatusReturnsAlarmState() throws Exception {
-        AlarmWebResponse alarm = new AlarmWebResponse("B2 Zimmerbrand", "B2", "Zimmerbrand", "Musterstr. 1", "Zimmerbrand", "#ff0000", "Atemschutz bereitstellen", Instant.parse("2024-09-01T12:00:00Z"), null, null);
+        AlarmWebResponse alarm = new AlarmWebResponse("B2 Zimmerbrand", "B2", "Zimmerbrand", "Musterstr. 1", "Zimmerbrand", "#ff0000", "Atemschutz bereitstellen", Instant.parse("2024-09-01T12:00:00Z"), null, null,
+                List.of(new AlarmStatusResponse("13475", "5 Minuten", List.of(new AlarmPersonResponse("51965", "Max Mustermann", 1766250000L)))));
         MonitorWebResponse state = new MonitorWebResponse("TestFW", "ALARM",
                 List.of(), List.of(), alarm, Instant.parse("2026-09-01T12:00:00Z"), null);
 
@@ -72,7 +75,12 @@ class MonitorControllerTest {
                 .andExpect(jsonPath("$.alarm.label").value("Zimmerbrand"))
                 .andExpect(jsonPath("$.alarm.color").value("#ff0000"))
                 .andExpect(jsonPath("$.alarm.timestamp").value("2024-09-01T12:00:00Z"))
-                .andExpect(jsonPath("$.alarm.hint").value("Atemschutz bereitstellen"));
+                .andExpect(jsonPath("$.alarm.hint").value("Atemschutz bereitstellen"))
+                .andExpect(jsonPath("$.alarm.responses[0].statusId").value("13475"))
+                .andExpect(jsonPath("$.alarm.responses[0].status").value("5 Minuten"))
+                .andExpect(jsonPath("$.alarm.responses[0].persons[0].userId").value("51965"))
+                .andExpect(jsonPath("$.alarm.responses[0].persons[0].name").value("Max Mustermann"))
+                .andExpect(jsonPath("$.alarm.responses[0].persons[0].ts").value(1766250000L));
     }
 
     @Test

@@ -27,7 +27,7 @@ class KeywordMatcherTest {
     }
 
     private AlarmResponse alarm(String title) {
-        return new AlarmResponse(1L, title, null, null, null, false, false);
+        return new AlarmResponse(1L, title, null, null, null, false, false, null);
     }
 
     private Rule rule(String label, List<String> keywords) {

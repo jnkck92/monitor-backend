@@ -1,6 +1,9 @@
 package de.jkueck.monitor.backend.dto.response.divera;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AlarmResponse(
@@ -17,6 +20,21 @@ public record AlarmResponse(
 
         Boolean closed,
 
-        Boolean priority
+        Boolean priority,
 
-) {}
+        @JsonProperty(
+                value = "ucr_answered",
+                access = JsonProperty.Access.WRITE_ONLY
+        )
+        Map<String, Map<String, Answer>> ucrAnswered
+
+) {
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Answer(
+            Long ts,
+            String note
+    ) {
+    }
+
+}

@@ -2,32 +2,37 @@ package de.jkueck.monitor.backend.client;
 
 import de.jkueck.monitor.backend.dto.configuration.DiveraConfig;
 import de.jkueck.monitor.backend.dto.response.divera.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Component
 @Profile("dev")
+@RequiredArgsConstructor
 public class MockDiveraApiClient implements DiveraClient {
 
-    private final AtomicBoolean alarmActive = new AtomicBoolean(false);
+    private final Clock clock;
+    private final AtomicReference<Instant> alarmStartedAt = new AtomicReference<>();
 
     public void setAlarmActive(boolean active) {
-        alarmActive.set(active);
+        alarmStartedAt.updateAndGet(start -> active ? (start != null ? start : Instant.now(clock)) : null);
     }
 
     public boolean isAlarmActive() {
-        return alarmActive.get();
+        return alarmStartedAt.get() != null;
     }
 
     @Override
     public DiveraResponse pullAll(DiveraConfig diveraConfig) {
-        if (!alarmActive.get()) {
+        Instant alarmStart = alarmStartedAt.get();
+        if (alarmStart == null) {
             return new DiveraResponse(true, new DiveraResponse.Data(Map.of()));
         }
         return new DiveraResponse(
@@ -40,7 +45,24 @@ public class MockDiveraApiClient implements DiveraClient {
                                         "Kiepelbergstraße, 27721 Ritterhude Ritterhude",
                                         Instant.now().minus(10, ChronoUnit.MINUTES).getEpochSecond(),
                                         false,
-                                        true
+                                        true,
+                                        Map.of(
+                                                "13475", Map.of(
+                                                        "51965", new AlarmResponse.Answer(alarmStart.getEpochSecond(), ""),
+                                                        "51966", new AlarmResponse.Answer(alarmStart.getEpochSecond(), ""),
+                                                        "51967", new AlarmResponse.Answer(alarmStart.getEpochSecond(), ""),
+                                                        "51970", new AlarmResponse.Answer(alarmStart.getEpochSecond(), "")
+                                                ),
+                                                "13476", Map.of(
+                                                        "51968", new AlarmResponse.Answer(alarmStart.getEpochSecond(), ""),
+                                                        "51969", new AlarmResponse.Answer(alarmStart.getEpochSecond(), ""),
+                                                        "51971", new AlarmResponse.Answer(alarmStart.getEpochSecond(), "")
+                                                ),
+                                                "15872", Map.of(
+                                                        "51972", new AlarmResponse.Answer(alarmStart.getEpochSecond(), ""),
+                                                        "51973", new AlarmResponse.Answer(alarmStart.getEpochSecond(), "")
+                                                )
+                                        )
                                 )
                         )
                 )
@@ -48,19 +70,41 @@ public class MockDiveraApiClient implements DiveraClient {
     }
 
     @Override
+    public PullAllResponse pullMasterData(DiveraConfig diveraConfig) {
+        return new PullAllResponse(true, new PullAllResponse.Data(new PullAllResponse.Cluster(
+                Map.of(
+                        "13475", new PullAllResponse.Status(13475L, "5 Minuten"),
+                        "13476", new PullAllResponse.Status(13476L, "10 Minuten"),
+                        "15872", new PullAllResponse.Status(15872L, "Anfahrt")
+                ),
+                Map.of(
+                        "51965", new PullAllResponse.Consumer("Max", "Mustermann"),
+                        "51966", new PullAllResponse.Consumer("Anna", "Beispiel"),
+                        "51967", new PullAllResponse.Consumer("Tim", "Muster"),
+                        "51968", new PullAllResponse.Consumer("Lisa", "Becker"),
+                        "51969", new PullAllResponse.Consumer("Jan", "Fischer"),
+                        "51970", new PullAllResponse.Consumer("Sophie", "Weber"),
+                        "51971", new PullAllResponse.Consumer("Paul", "Hansen"),
+                        "51972", new PullAllResponse.Consumer("Marie", "Schulz"),
+                        "51973", new PullAllResponse.Consumer("Lukas", "Meyer")
+                ))));
+    }
+
+    @Override
     public VehicleStatusGroupResponse pullVehicleStatus(DiveraConfig diveraConfig) {
+        boolean alarmActive = isAlarmActive();
         List<VehicleStatus> mockStatuses = List.of(
-                new VehicleStatus(4716L, alarmActive.get() ? 4 : 2), // ELW
-                new VehicleStatus(4714L, alarmActive.get() ? 3 : 2), // HLF
-                new VehicleStatus(4715L, alarmActive.get() ? 3 : 2), // TLF
+                new VehicleStatus(4716L, alarmActive ? 4 : 2), // ELW
+                new VehicleStatus(4714L, alarmActive ? 3 : 2), // HLF
+                new VehicleStatus(4715L, alarmActive ? 3 : 2), // TLF
                 new VehicleStatus(7185L, 2), // RW
                 new VehicleStatus(7184L, 2), // SW
                 new VehicleStatus(44882L, 2), // MTW
                 new VehicleStatus(45764L, 2), // RTB
-                new VehicleStatus(55884L, alarmActive.get() ? 4 : 2), // OBM
-                new VehicleStatus(55885L, alarmActive.get() ? 4 : 2), // OBMV
-                new VehicleStatus(55886L, alarmActive.get() ? 4 : 2), // ZF
-                new VehicleStatus(86298L, alarmActive.get() ? 4 : 2) // ZFV
+                new VehicleStatus(55884L, alarmActive ? 4 : 2), // OBM
+                new VehicleStatus(55885L, alarmActive ? 4 : 2), // OBMV
+                new VehicleStatus(55886L, alarmActive ? 4 : 2), // ZF
+                new VehicleStatus(86298L, alarmActive ? 4 : 2) // ZFV
         );
 
         return new VehicleStatusGroupResponse(true, mockStatuses);
@@ -97,9 +141,45 @@ public class MockDiveraApiClient implements DiveraClient {
                                         Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
                                         Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
                                         true, 0, null, false
+                                ),
+                                "4",
+                                new EventResponse(
+                                        3L, null, "Fahrzeugreservierung MTW, TLF und Sprinter",
+                                        "JF-DIENST Sportwettbewerb",
+                                        "OHZ",
+                                        Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
+                                        Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
+                                        true, 0, null, false
+                                ),
+                                "5",
+                                new EventResponse(
+                                        3L, null, "Fahrzeugreservierung MTW, TLF und Sprinter",
+                                        "JF-DIENST Sportwettbewerb",
+                                        "OHZ",
+                                        Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
+                                        Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
+                                        true, 0, null, false
+                                ),
+                                "6",
+                                new EventResponse(
+                                        3L, null, "Fahrzeugreservierung MTW, TLF und Sprinter",
+                                        "JF-DIENST Sportwettbewerb",
+                                        "OHZ",
+                                        Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
+                                        Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
+                                        true, 0, null, false
+                                ),
+                                "7",
+                                new EventResponse(
+                                        3L, null, "Fahrzeugreservierung MTW, TLF und Sprinter",
+                                        "JF-DIENST Sportwettbewerb",
+                                        "OHZ",
+                                        Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
+                                        Instant.now().plus(3, ChronoUnit.DAYS).getEpochSecond(),
+                                        true, 0, null, false
                                 )
                         ),
-                        List.of(1L, 2L, 3L)
+                        List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L)
                 )
         );
     }
