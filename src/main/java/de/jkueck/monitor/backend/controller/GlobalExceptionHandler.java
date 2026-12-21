@@ -10,6 +10,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.time.Instant;
@@ -52,6 +53,11 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleMissingRequestHeader(MissingRequestHeaderException ex) {
         log.warn("MissingRequestHeaderException: {}", ex.getMessage());
         return problem(HttpStatus.BAD_REQUEST, "Missing header", ex.getMessage());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ProblemDetail handleResponseStatus(ResponseStatusException ex) {
+        return problem(HttpStatus.valueOf(ex.getStatusCode().value()), "Request rejected", ex.getReason());
     }
 
     @ExceptionHandler(Exception.class)

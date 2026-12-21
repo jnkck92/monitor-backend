@@ -53,7 +53,7 @@ class MonitorPollingServiceTest {
 
         MeterRegistry meterRegistry = new SimpleMeterRegistry();
 
-        pollingService = new MonitorPollingService(client, configService, stateBuilder, responseLogger, meterRegistry, ownVehicleMarker, tenantStateStore, Clock.systemUTC());
+        pollingService = new MonitorPollingService(client, configService, stateBuilder, responseLogger, meterRegistry, ownVehicleMarker, tenantStateStore, Clock.systemUTC(), mock(AnnouncementService.class));
 
         diveraConfig = new DiveraConfig("test-key", "https://www.divera247.com");
         config = new Configuration("TestFW", diveraConfig, List.of(), List.of(), List.of(), null, Map.of(), List.of());

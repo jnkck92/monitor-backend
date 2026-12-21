@@ -50,6 +50,8 @@ public class MonitorPollingService {
 
     private final Clock clock;
 
+    private final AnnouncementService announcementService;
+
     private final Set<String> gaugesRegistered = ConcurrentHashMap.newKeySet();
 
     public MonitorPollingService(DiveraClient client,
@@ -59,7 +61,8 @@ public class MonitorPollingService {
                                  MeterRegistry meterRegistry,
                                  OwnVehicleMarker ownVehicleMarker,
                                  TenantStateStore stateStore,
-                                 Clock clock) {
+                                 Clock clock,
+                                 AnnouncementService announcementService) {
         this.client = client;
         this.configService = configService;
         this.stateBuilder = stateBuilder;
@@ -68,6 +71,7 @@ public class MonitorPollingService {
         this.clock = clock;
         this.ownVehicleMarker = ownVehicleMarker;
         this.stateStore = stateStore;
+        this.announcementService = announcementService;
     }
 
     @PostConstruct
@@ -109,6 +113,7 @@ public class MonitorPollingService {
                 DiveraConfigValidator.requireAccessKey(tenant, diveraConfig);
 
                 DiveraResponse alarmResponse = client.pullAll(diveraConfig);
+                announcementService.observe(tenant, alarmResponse, config);
                 VehicleStatusGroupResponse statusResponse = client.pullVehicleStatus(diveraConfig);
 
                 responseLogger.logIfChanged(alarmResponse);

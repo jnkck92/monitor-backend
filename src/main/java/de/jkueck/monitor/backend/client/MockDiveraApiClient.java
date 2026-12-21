@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Component
@@ -20,9 +21,15 @@ public class MockDiveraApiClient implements DiveraClient {
 
     private final Clock clock;
     private final AtomicReference<Instant> alarmStartedAt = new AtomicReference<>();
+    private final AtomicLong alarmSequence = new AtomicLong(122);
 
-    public void setAlarmActive(boolean active) {
-        alarmStartedAt.updateAndGet(start -> active ? (start != null ? start : Instant.now(clock)) : null);
+    public synchronized void setAlarmActive(boolean active) {
+        if (active && alarmStartedAt.get() == null) {
+            alarmSequence.incrementAndGet();
+            alarmStartedAt.set(Instant.now(clock));
+        } else if (!active) {
+            alarmStartedAt.set(null);
+        }
     }
 
     public boolean isAlarmActive() {
@@ -30,17 +37,18 @@ public class MockDiveraApiClient implements DiveraClient {
     }
 
     @Override
-    public DiveraResponse pullAll(DiveraConfig diveraConfig) {
+    public synchronized DiveraResponse pullAll(DiveraConfig diveraConfig) {
         Instant alarmStart = alarmStartedAt.get();
         if (alarmStart == null) {
             return new DiveraResponse(true, new DiveraResponse.Data(Map.of()));
         }
+        long alarmId = alarmSequence.get();
         return new DiveraResponse(
                 true,
                 new DiveraResponse.Data(
-                        Map.of("123",
+                        Map.of(Long.toString(alarmId),
                                 new AlarmResponse(
-                                        123L, "H 052 - Türnotöffnung",
+                                        alarmId, "H 052 - Türnotöffnung",
                                         "Brennt ein Wahlplakat an einer Laterne",
                                         "Kiepelbergstraße, 27721 Ritterhude Ritterhude",
                                         Instant.now().minus(10, ChronoUnit.MINUTES).getEpochSecond(),

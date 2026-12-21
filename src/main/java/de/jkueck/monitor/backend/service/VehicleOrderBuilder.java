@@ -2,6 +2,7 @@ package de.jkueck.monitor.backend.service;
 
 import de.jkueck.monitor.backend.dto.configuration.Configuration;
 import de.jkueck.monitor.backend.dto.configuration.Rule;
+import de.jkueck.monitor.backend.dto.configuration.Unit;
 import de.jkueck.monitor.backend.dto.response.UnitWebResponse;
 import org.springframework.stereotype.Component;
 
@@ -17,9 +18,7 @@ public class VehicleOrderBuilder {
 
         Set<String> alertedIds = new LinkedHashSet<>(rule.vehicleOrder());
 
-        List<UnitWebResponse> alerted = alertedIds.stream()
-                .map(vehicleIndex::get)
-                .filter(Objects::nonNull)
+        List<UnitWebResponse> alerted = findInOrder(alertedIds, vehicleIndex).stream()
                 .map(v -> withAlerted(v, true))
                 .toList();
 
@@ -36,6 +35,16 @@ public class VehicleOrderBuilder {
         result.addAll(alerted);
         result.addAll(nonAlerted);
         return result;
+    }
+
+    public List<Unit> buildOrderedAlertedVehicles(List<Unit> vehicles, Rule rule) {
+        Map<String, Unit> vehicleIndex = vehicles.stream()
+                .collect(Collectors.toMap(Unit::id, v -> v));
+        return findInOrder(new LinkedHashSet<>(rule.vehicleOrder()), vehicleIndex);
+    }
+
+    private static <T> List<T> findInOrder(Collection<String> ids, Map<String, T> index) {
+        return ids.stream().map(index::get).filter(Objects::nonNull).toList();
     }
 
     private static UnitWebResponse withAlerted(UnitWebResponse v, boolean alerted) {

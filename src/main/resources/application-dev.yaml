@@ -8,3 +8,9 @@ configuration:
   tenants:
     - feuerwehr-test-1
     - feuerwehr-test-2
+
+announcements:
+  enabled: true
+  client-id: alarm-kiosk
+  piper-url: http://localhost:5000
+  unavailable-timeout: 30s

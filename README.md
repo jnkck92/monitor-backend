@@ -23,6 +23,7 @@ A Spring Boot backend service that powers a fire department operations monitor. 
 - **OpenAPI / Swagger** – Interactive API documentation
 - **Multi-Platform Docker Images** – Built for `linux/amd64` and `linux/arm64` (Raspberry Pi compatible)
 - **Dev Mode with Mock Alarms** – Simulated alarm triggers for local development and testing
+- **Optional Offline Announcements** – Locally generated German speech for new alarms, delivered to one designated monitor
 
 ---
 
@@ -288,6 +289,77 @@ services:
     restart: unless-stopped
     stop_grace_period: 35s
 ```
+
+---
+
+## Offline alarm announcements
+
+Announcements are disabled by default. When enabled, the backend detects new open
+Divera alarms per tenant, generates a WAV file locally with Piper, and makes it
+available to one designated monitor after a configurable delay. The spoken text
+begins with the configured department name, followed by the title's keyword and
+description (split on ` - `), the address, and the vehicle names from the
+matching alarm rule in dispatch order, with vehicle names spelled letter by
+letter and five-digit postal codes spoken digit by digit for clearer
+pronunciation; missing fields are omitted. If no rule
+matches, no vehicle list is announced. Alarms detected in the same poll are ordered by
+their Divera timestamp and ID. Polling adds up to one poll interval to the delay.
+
+The included `Dockerfile.piper` packages Piper 1.9.2 and the German
+`de_DE-thorsten-medium` voice. Building the image requires Internet access; after
+the image is built, synthesis works offline on the internal Docker network. Speech
+uses a length scale of `1.15` for a slightly slower delivery.
+Piper is GPL-3.0-or-later; the voice's
+[model card](https://huggingface.co/rhasspy/piper-voices/blob/496a42ec36e99a5b544de784a102fbbb35b9967d/de/de_DE/thorsten/medium/MODEL_CARD)
+identifies its training dataset as CC0. Review the model's applicable terms
+before redistribution. The image includes the model card.
+
+To enable the feature with the included Compose file, choose a client identifier
+and start the optional Piper service. The backend image must include the
+announcement feature:
+
+```bash
+ANNOUNCEMENTS_ENABLED=true ANNOUNCEMENTS_CLIENT_ID=alarm-kiosk \
+  docker compose --profile speech up -d --build
+```
+
+Set these variables in the deployment's environment or `.env` file to retain
+them for later Compose commands. `ANNOUNCEMENTS_DELAY` defaults to `10s`;
+`ANNOUNCEMENTS_UNAVAILABLE_TIMEOUT` defaults to `10s`,
+`ANNOUNCEMENTS_PLAYBACK_TIMEOUT` to `2m`, and
+`ANNOUNCEMENTS_QUEUE_CAPACITY` to `50`. These last three settings can also be
+supplied to the backend container through its environment. With announcements
+enabled, a nonempty client ID is required.
+
+**Frontend integration is still required:** only the designated kiosk should
+poll the following API, sending `X-Tenant` and `X-Announcement-Client` on every
+request. The client ID selects the player; it is not authentication. Protect
+the backend and internal Piper network from untrusted clients.
+
+1. Send `POST /api/v1/announcements/next` approximately once per second, including
+   during playback. `204` means there is no audio; `200` returns `audio/wav` and
+   an `X-Announcement-Id` header. The request claims the audio immediately.
+2. Play the WAV once and send `POST /api/v1/announcements/{id}/finish?success=true`
+   on completion, or `success=false` on playback failure. Polling continues
+   while audio is playing. A claim is not repeated if the connection fails.
+3. Configure the kiosk browser to allow autoplay and its Raspberry Pi to output
+   sound over HDMI. The monitor needs built-in or connected speakers. For
+   cross-origin access, the deployment's proxy must permit the request headers
+   and expose `X-Announcement-Id`.
+
+Multiple alarms are queued and played sequentially; an alarm closing during
+the delay does not cancel its announcement. When the kiosk has not contacted
+the backend for 10 seconds after an announcement becomes due, the announcement
+is discarded and logged. Queued announcements are not discarded while another
+is playing; if a completion is missing, the playback timeout releases the
+queue. Synthesis errors and a full queue are logged and the affected
+announcement is discarded without retry.
+
+The first successful Divera response after backend startup is the baseline:
+already existing alarms, including alarms received during downtime, are not
+announced. Queues are held in memory and lost on restart. Delivery and audible
+playback cannot be guaranteed during browser, network, process or power
+failures; the at-most-once claim favors avoiding duplicate playback.
 
 ---
 

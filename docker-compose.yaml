@@ -10,7 +10,29 @@ services:
       DIVERA_POLL_INTERVAL_MS: 10000
       INSTANCE_CONFIG_PATH: /app/local-config
       CONFIGURATION_TENANTS: feuerwehr-test-1,feuerwehr-test-2
+      ANNOUNCEMENTS_ENABLED: ${ANNOUNCEMENTS_ENABLED:-false}
+      ANNOUNCEMENTS_CLIENT_ID: ${ANNOUNCEMENTS_CLIENT_ID:-}
+      ANNOUNCEMENTS_DELAY: ${ANNOUNCEMENTS_DELAY:-10s}
+      ANNOUNCEMENTS_UNAVAILABLE_TIMEOUT: ${ANNOUNCEMENTS_UNAVAILABLE_TIMEOUT:-10s}
+      ANNOUNCEMENTS_PLAYBACK_TIMEOUT: ${ANNOUNCEMENTS_PLAYBACK_TIMEOUT:-2m}
+      ANNOUNCEMENTS_QUEUE_CAPACITY: ${ANNOUNCEMENTS_QUEUE_CAPACITY:-50}
     volumes:
       - ./local-config:/app/local-config
+    networks:
+      - default
+      - speech
     restart: unless-stopped
     stop_grace_period: 35s
+
+  piper:
+    profiles: ["speech"]
+    build:
+      context: .
+      dockerfile: Dockerfile.piper
+    networks:
+      - speech
+    restart: unless-stopped
+
+networks:
+  speech:
+    internal: true

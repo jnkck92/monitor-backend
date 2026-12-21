@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+
+RUN pip install --no-cache-dir 'piper-tts[http]==1.9.2'
+
+WORKDIR /voices
+ARG VOICES_REVISION=496a42ec36e99a5b544de784a102fbbb35b9967d
+RUN python -c "import os, urllib.request; base='https://huggingface.co/rhasspy/piper-voices/resolve/' + os.environ['VOICES_REVISION'] + '/de/de_DE/thorsten/medium/'; [urllib.request.urlretrieve(base + name, name) for name in ('de_DE-thorsten-medium.onnx', 'de_DE-thorsten-medium.onnx.json', 'MODEL_CARD')]"
+
+EXPOSE 5000
+ENTRYPOINT ["python", "-m", "piper_tts.http_server", "--model", "/voices/de_DE-thorsten-medium.onnx"]

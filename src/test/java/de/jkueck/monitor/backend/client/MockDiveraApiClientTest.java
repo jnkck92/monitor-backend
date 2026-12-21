@@ -27,7 +27,7 @@ class MockDiveraApiClientTest {
         client.setAlarmActive(false);
         assertThat(client.pullAll(null).data().items()).isEmpty();
         client.setAlarmActive(true);
-        assertThat(client.pullAll(null).data().items().get("123")
+        assertThat(client.pullAll(null).data().items().get("124")
                 .ucrAnswered().get("13475").get("51965").ts()).isEqualTo(second.getEpochSecond());
     }
 }
